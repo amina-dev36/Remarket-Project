@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+
+@theme {
+  /* Branding Colors from figma */
+  --color-primary: #EFEAD7;
+  --color-secondary: #8A6742;
+  --color-light: #F2F2F2;
+  --color-font: #2F2F2F;
+  --color-gray: #5F5F5F;
+
+  --font-text: "Roboto Serif";
+  --font-title: "Roboto";
+  --font-content: "Content";
+}
+
+html, body, #root {
+  background-color: var(--color-primary);
+  color: white;
+  min-height: 100%;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
