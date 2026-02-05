@@ -9,7 +9,7 @@ import {
 } from "../../api/userService";
 import { useAuth } from "../../context/AuthContext";
 import { Navigate } from "react-router-dom";
-import  Loading  from "../../components/ui/Loading";
+import Loading from "../../components/ui/Loading";
 
 const OTPCode = () => {
   const location = useLocation();
@@ -25,6 +25,14 @@ const OTPCode = () => {
   const [timer, setTimer] = useState(initialExpiry);
   const [isLoading, setIsLoading] = useState(false);
 
+  // useEffect for countdown logic
+  useEffect(() => {
+    if (email && timer > 0) {
+      const interval = setInterval(() => setTimer((prev) => prev - 1), 1000);
+      return () => clearInterval(interval);
+    }
+  }, [timer, email]);
+
   if (loading) return <Loading />;
 
   if (user && flowType !== "forgot-password") {
@@ -34,14 +42,6 @@ const OTPCode = () => {
     toast.error("Unauthorized access. Please start the process again.");
     <Navigate to="/auth/register/web" replace />;
   }
-
-  // useEffect for countdown logic
-  useEffect(() => {
-    if (email && timer > 0) {
-      const interval = setInterval(() => setTimer((prev) => prev - 1), 1000);
-      return () => clearInterval(interval);
-    }
-  }, [timer, email]);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -68,7 +68,8 @@ const OTPCode = () => {
 
   // Api call function for verify OTP
   const handleConfirm = async () => {
-    const otpCode = otp.join("");
+    const otpCode = otp.join("").trim();
+    console.log("SENDING OTP TO BACKEND:", {email, otpCode});
     if (otpCode.length < 6) {
       toast.warn("Please enter the full 6-digit code.");
       return;
@@ -93,7 +94,12 @@ const OTPCode = () => {
         navigate(target, { state: { email: location.state.email } });
       }
     } catch (error) {
-      toast.error(error.message || "Verification failed");
+      const errorMessage = 
+        error.response?.data?.error?.details || 
+        error.response?.data?.message || 
+        "Verification failed";
+
+    toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }

@@ -3,12 +3,17 @@ import { useNavigate, NavLink, Link } from "react-router-dom";
 import AppLogo from "../ui/AppLogo";
 import { Icon } from "@iconify/react";
 import { assets } from "../../assets/assets.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 
 const Navbar = ({ onProfileClick, onVerifyClick, onNewOrderClick }) => {
+  const { logout, user } = useAuth();
+
   const navigate = useNavigate();
   const [profileClick, setProfileClick] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const menuRef = useRef(null);
+
+  const userImage = user?.seller_image?.[0] || assets.user_placeholder;
 
   const navLinkStyle = ({ isActive }) =>
     `flex items-center justify-center gap-[5px] py-[10px] px-[12px] rounded-[10px] transition-all ${
@@ -80,7 +85,7 @@ const Navbar = ({ onProfileClick, onVerifyClick, onNewOrderClick }) => {
             onClick={toggleProfile}
           >
             <img
-              src={assets.user_4}
+              src={userImage}
               alt="user"
               className="w-full h-full object-cover"
             />
@@ -101,7 +106,8 @@ const Navbar = ({ onProfileClick, onVerifyClick, onNewOrderClick }) => {
               <button
                 onClick={() => {
                   setProfileClick(false);
-                  navigate("/market-place/logout");
+                  logout();
+                  navigate("/auth/login");
                 }}
                 className="w-full flex items-center gap-2 text-xs font-text text-secondary hover:bg-secondary hover:text-white cursor-pointer rounded-b-lg rounded-tl-lg p-1"
               >

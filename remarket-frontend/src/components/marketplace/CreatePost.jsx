@@ -1,13 +1,18 @@
 import React from "react";
 import { assets } from "../../assets/assets.js";
 import { Icon } from "@iconify/react";
+import { useAuth } from "../../context/AuthContext.jsx";
 
 const CreatePost = ({ onOpen }) => {
+  const { user } = useAuth();
+
+  const userImage = user?.seller_image?.[0] || assets.user_placeholder;
+
   return (
     <div className="bg-white rounded-[12px] w-full min-h-[60px] flex items-center justify-between px-3 gap-3 shadow-sm">
       <div className="flex items-center gap-3 flex-1 min-w-0">
         <img
-          src={assets.user_4}
+          src={userImage}
           alt="profile"
           className="w-8 h-8 rounded-full shrink-0 object-cover"
         />

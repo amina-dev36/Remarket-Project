@@ -3,14 +3,20 @@ import CreatePost from "../../components/marketplace/CreatePost";
 import PostModal from "../../components/marketplace/PostModal";
 import { useOutletContext } from "react-router-dom";
 import PostCard from "../../components/marketplace/PostCard";
-import { postService } from "../../api/postService";
 import { assets } from "../../assets/assets";
 import NewOrderModel from "../../components/marketplace/NewOrderModel";
+import usePostStore from "../../store/usePostStore.js";
 
 const Post = () => {
-  const { userData, isTrusted, selectedOrder, setSelectedOrder } = useOutletContext();
+  const { userData, isTrusted, selectedOrder, setSelectedOrder } =
+    useOutletContext();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [allPosts, setAllPosts] = useState([]);
+
+  const { posts, fetchPosts } = usePostStore();
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
 
   useEffect(() => {
     if (selectedOrder) {
@@ -20,26 +26,12 @@ const Post = () => {
     }
     return () => {
       document.body.style.overflow = "unset";
-    }
+    };
   }, [selectedOrder]);
 
-  useEffect(() => {
-    const fetchPosts = async () => {
-      const data = await postService.getAllPosts();
-      const formatted = data.map((p) => ({
-        ...p,
-        authorName: p.user,
-        delivery: p.delivery || "Cash on delivery",
-        authorAvatar: assets.user_4,
-      }));
-      setAllPosts(formatted);
-    };
-    fetchPosts();
-  }, []);
+  if (!userData) return <p>Loading user data...</p>;
 
-  const handleNewPost = (newPost) => {
-    setAllPosts([newPost, ...allPosts]);
-  };
+  if (!posts) return <p>Loading posts...</p>;
 
   return (
     <div className="flex flex-col gap-2 md:gap-3 lg:gap-6 w-full max-w-full overflow-x-hidden px-1 md:px-0">
@@ -54,13 +46,16 @@ const Post = () => {
         isOpen={isModalOpen}
         user={{ ...userData, isTrusted }}
         onClose={() => setIsModalOpen(false)}
-        onPostCreated={handleNewPost}
       />
 
       {/* 3. The Feed List (Always Visible) */}
       <div className="flex flex-col gap-6 mb-10 w-full">
-        {allPosts.map((post, index) => (
-          <PostCard key={post.id || index} post={post} />
+        {posts.map((post, index) => (
+          <PostCard
+            key={post._id || index}
+            post={post}
+            authorName={userData.profile?.name}
+          />
         ))}
       </div>
 

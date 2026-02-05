@@ -3,12 +3,11 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import validator from "validator";
 import transporter from "../configs/nodemailer.js";
+import googleClient from "../configs/google.js";
 
 export const registerUser = async (req, res) => {
   try {
     const { email, name, phone_number, password, confirm_password } = req.body;
-
-    const role = req.originalUrl.includes("web") ? "Seller" : "Buyer";
 
     const existingUser = await User.findOne({ email });
 
@@ -61,7 +60,8 @@ export const registerUser = async (req, res) => {
       email: email,
       password: hashedPassword,
       phoneNo: phone_number,
-      accountType: role,
+      accountType: "Seller",
+      authProvider: "local",
       otp: otpCode,
       otpExpires: Date.now() + 10 * 60 * 1000,
     });
@@ -116,6 +116,154 @@ export const registerUser = async (req, res) => {
   }
 };
 
+export const registerMobileUser = async (req, res) => {
+  try {
+    const { email, name } = req.body;
+
+    if (!validator.isEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email format",
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed: Email is already registered.",
+        data: null,
+        meta: {
+          endpoint: req.originalUrl,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+
+    // OTP CODE LOGIC
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+    const newUser = new User({
+      userName: name,
+      email: email,
+      accountType: "Buyer",
+      authProvider: "local",
+      otp: otpCode,
+      otpExpires: Date.now() + 10 * 60 * 1000,
+    });
+
+    await newUser.save({ validateBeforeSave: false });
+
+    const mailOptions = {
+      from: process.env.EMAIL_USER,
+      to: email,
+      subject: "Verify you Remarket Account",
+      html: `
+        <div style="font-family: sans-serif; text-align: center; padding: 20px;">
+          <h2>Welcome to Remarket!</h2>
+          <p>Please use the following One-Time Password (OTP) to verify your account:</p>
+          <h1 style="color: #4A90E2; letter-spacing: 5px;">${otpCode}</h1>
+          <p>This code is valid for <b>10 minutes</b>.</p>
+        </div>
+      `,
+    };
+
+    try {
+      await transporter.sendMail(mailOptions);
+      console.log(`Email sent successfully to ${email}`);
+    } catch (error) {
+      console.error("Mail Sending Error:", mailError);
+    }
+
+    console.log(`OTP for ${email} is: ${otpCode}`);
+    res.status(200).json({
+      success: true,
+      message: "Registration successful. OTP code has been sent to your email.",
+      data: {
+        email: email,
+        expires_in_seconds: 600,
+      },
+      meta: {
+        endpoint: req.originalUrl,
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Server Error",
+    });
+  }
+};
+
+export const registerCompleteMobile = async (req, res) => {
+  try {
+    const { email, password, confirm_password } = req.body;
+
+    if (!password || password !== confirm_password) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match.",
+      });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found. Please start registration again.",
+      });
+    }
+
+    if (!user.isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: "Please verify your email via OTP first.",
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    user.password = await bcrypt.hash(password, salt);
+
+    await user.save();
+
+    // The user will get token as soon as registercomplete
+    // JWT TOKEN
+    const accessToken = jwt.sign(
+      { id: user._id, role: user.accountType },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" },
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Registration complete! Your password has been set.",
+      data: {
+        accessToken,
+        tokenType: "Bearer",
+        user: {
+          id: user._id,
+          userName: user.userName,
+          email: user.email,
+          accountType: user.accountType,
+        },
+      },
+      meta: {
+        endpoint: req.originalUrl,
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error("Register Complete Error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error during registration completion",
+    });
+  }
+};
+
 export const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select("-password");
@@ -133,7 +281,9 @@ export const getMe = async (req, res) => {
         id: user._id,
         userName: user.userName,
         email: user.email,
+        phoneNo: user.phoneNo,
         accountType: user.accountType,
+        seller_image: user.profileImage,
       },
     });
   } catch (error) {
@@ -147,11 +297,11 @@ export const getMe = async (req, res) => {
 export const verifyEmail = async (req, res) => {
   try {
     const { email, otp } = req.body;
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select("+otp");
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "Email verification failed.",
+        message: "User not found.",
         data: null,
         meta: {
           endpoint: req.originalUrl,
@@ -160,10 +310,10 @@ export const verifyEmail = async (req, res) => {
       });
     }
 
-    if (user.otp !== otp) {
+    if (String(user.otp) !== String(otp)) {
       return res.status(400).json({
         success: false,
-        message: "Email verification failed.",
+        message: "Invalid OTP code.",
         data: null,
         meta: {
           endpoint: req.originalUrl,
@@ -175,7 +325,7 @@ export const verifyEmail = async (req, res) => {
     if (user.otpExpires < Date.now()) {
       return res.status(400).json({
         success: false,
-        message: "Email verification failed.",
+        message: "OTP has expired. Please resend.",
         data: null,
         meta: {
           endpoint: req.originalUrl,
@@ -187,7 +337,7 @@ export const verifyEmail = async (req, res) => {
     user.isVerified = true;
     user.otp = undefined;
     user.otpExpires = undefined;
-    await user.save();
+    await user.save({ validateBeforeSave: false });
 
     res.status(200).json({
       success: true,
@@ -286,7 +436,13 @@ export const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select("+password");
+
+    if (user.authProvider === "google") {
+      return sendError(
+        "This account was created using Google. Please continue with Google Sign-In.",
+      );
+    }
 
     const sendError = (details) => {
       return res.status(401).json({
@@ -354,6 +510,14 @@ export const forgetPassword = async (req, res) => {
     const { email } = req.body;
 
     const user = await User.findOne({ email });
+
+    if (user.authProvider === "google") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "This account uses Google Login. Please sign in with Google instead.",
+      });
+    }
 
     if (!user) {
       return res.status(200).json({
@@ -544,7 +708,87 @@ export const logoutUser = async (req, res) => {
       success: true,
       message: "Successfully logged out.",
     });
+  } catch (error) {}
+};
+
+export const googleAuth = async (req, res) => {
+  try {
+    const { idToken, accountType } = req.body;
+
+    const allowedAccountTypes = ["Buyer", "Seller"];
+    const finalAccountType = allowedAccountTypes.includes(accountType)
+      ? accountType
+      : "Buyer";
+
+    if (!idToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Google ID token is required",
+      });
+    }
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+
+    const { sub: googleId, email, name, picture, email_verified } = payload;
+
+    if (!email_verified) {
+      return res.status(401).json({
+        success: false,
+        message: "Google account email not verified",
+      });
+    }
+
+    let user = await User.findOne({ email });
+
+    if (!user) {
+      user = await User.create({
+        userName: name,
+        email,
+        googleId,
+        profileImage: [picture],
+        authProvider: "google",
+        isVerified: true,
+        accountType: finalAccountType,
+      });
+    }
+
+    // JWT
+    const accessToken = jwt.sign(
+      { id: user._id, role: user.accountType },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" },
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Google authentication successful",
+      data: {
+        accessToken,
+        tokenType: "Bearer",
+        expiresIn: 3600,
+        user: {
+          id: user._id,
+          userName: user.userName,
+          email: user.email,
+          accountType: user.accountType,
+          profileImage: user.profileImage,
+        },
+      },
+      meta: {
+        endpoint: req.originalUrl,
+        timestamp: new Date().toISOString(),
+      },
+    });
   } catch (error) {
-    
+    console.error("Google Auth Error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Google authentication failed",
+    });
   }
 };

@@ -8,14 +8,23 @@ import {
   verifyForgetPassword,
   resetPassword,
   getMe,
+  registerMobileUser,
+  registerCompleteMobile,
+  googleAuth,
 } from "../controllers/authController.js";
 import { protect } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
 // Register routes
+// For Web
 router.post("/auth/v1/register/web", registerUser);
-router.post("/auth/v1/register/mobile", registerUser);
+// For Mobile
+router.post("/auth/v2/register/mobile", registerMobileUser);
+// for Mobile register complete
+router.post("/auth/v2/register/complete", registerCompleteMobile);
+// auth with google
+router.post("/auth/google", googleAuth)
 
 // Verification route
 router.post("/auth/verify-email", verifyEmail);

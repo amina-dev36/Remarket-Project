@@ -1,22 +1,16 @@
 import { assets } from "../assets/assets.js";
 import apiClient from "./apiClient.js";
 
-// will call api later after backend is ready
+// GET profile statistics
 export const getProfileStatus = async () => {
-  // Mocking the backend data structure
-  const response = {
-    name: "Ko Kyaw Soe",
-    phone: "+959961234",
-    address: "12 Wai Zanyar Road, 4 ward, South Okkalapa",
-    link: "https://facebook.com",
-    image: assets.user_4,
-    perfomance: {
-      sold: 200,
-      ordered: 544,
-      cancelled: 344,
-    },
-  };
-  return response;
+  try {
+    const response = await apiClient.get("/profile/v1");
+
+    return response.data.data;
+  } catch (error) {
+    console.error("Error fetching profile status:", error);
+    throw error;
+  }
 };
 
 // Registering new user
@@ -65,4 +59,41 @@ export const verifyForgetPassword = async (data) => {
 export const resetPassword = async (data) => {
   const response = await apiClient.post("/auth/reset-password", data);
   return response.data;
-}
+};
+
+export const updateProfile = async (userData, token) => {
+  const formData = new FormData();
+
+  if (userData.name) formData.append("name", userData.name);
+  if (userData.email) formData.append("email", userData.email);
+
+  const phoneArray = [userData.phone1, userData.phone2].filter((num) =>
+    num?.trim(),
+  );
+  if (userData.phone_number)
+    formData.append("phone_number", JSON.stringify(phoneArray));
+
+  if (userData.selectedFile) {
+    formData.append("seller_image", userData.selectedFile);
+  }
+
+  // for trusted seller verification
+  if (userData.address) formData.append("address", userData.address);
+  if (userData.social_link)
+    formData.append("social_link", userData.social_link);
+
+  const response = await apiClient.patch("/profile/v1", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  return response.data;
+};
+
+// GOOGLE auth
+export const googleAuth = async (data) => {
+  const response = await apiClient.post("/auth/google", data);
+  return response.data;
+};

@@ -4,10 +4,11 @@ import AppLogo from "../../components/ui/AppLogo";
 import { assets } from "../../assets/assets";
 import { Icon } from "@iconify/react";
 import { Link } from "react-router-dom";
-import { loginUser } from "../../api/userService.js";
+import { loginUser, googleAuth } from "../../api/userService.js";
 import { toast } from "react-toastify";
 import Loading from "../../components/ui/Loading.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { useGoogleLogin } from "@react-oauth/google";
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -32,7 +33,6 @@ const Login = () => {
 
       console.log(result);
 
-
       if (result.success) {
         const token = result.data.accessToken;
         const user = result.data;
@@ -48,6 +48,31 @@ const Login = () => {
       setIsLoading(false);
     }
   };
+
+  const googleLogin = useGoogleLogin({
+    flow: "implicit", // IMPORTANT
+    scope: "openid profile email",
+    onSuccess: async (tokenResponse) => {
+      try {
+        const result = await googleAuth({
+          idToken: tokenResponse.id_token,
+          accountType: "Seller", // or Buyer
+        });
+
+        const token = result.data.accessToken;
+        const user = result.data.user;
+
+        login(user, token);
+        toast.success("Welcome!");
+        navigate("/market-place/post");
+      } catch (error) {
+        toast.error("Google login failed");
+      }
+    },
+    onError: () => {
+      toast.error("Google login failed");
+    },
+  });
 
   const [showPassword, setShowPassword] = useState(false);
   return (
@@ -165,7 +190,7 @@ const Login = () => {
             <p
               className=" md:text-xs
              text-[#2F2F2F] text-xs cursor-pointer hover:underline"
-             onClick={() => navigate("/auth/forgot-password")}
+              onClick={() => navigate("/auth/forgot-password")}
             >
               Forgot Password?{" "}
             </p>
@@ -195,19 +220,22 @@ const Login = () => {
 
           {/* google Button */}
           <button
-            className="lg:w-[350px] lg:h-[40px] lg:rounded-xl lg:flex lg:items-center lg:justify-center lg:gap-2 lg:py-2.5 lg:px-4 lg:border lg:border-secondary  lg:text-secondary lg:shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] lg:hover:bg-primary  lg:transition-colors lg:duration-200
-                       md:w-[350px] md:h-[40px]  md:rounded-[12px]  md:flex  md:ml-[20px] md:mt-[10px] md:text-xs md:hover:bg-primary  md:transition-colors md:duration-200
-                       w-[350px] h-[40px] rounded-xl mt-[5px] flex items-center justify-center gap-1 py-1.5 border border-secondary rounded-full text-secondary shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] hover:bg-primary transition-colors duration-200"
+            type="button"
+            onClick={() => googleLogin()}
+            className="lg:w-[350px] lg:h-[40px] lg:rounded-xl lg:flex lg:items-center lg:justify-center lg:gap-2 lg:py-2.5 lg:px-4 lg:border lg:border-secondary lg:text-secondary lg:shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] lg:hover:bg-primary lg:transition-colors lg:duration-200
+             md:w-[350px] md:h-[40px] md:rounded-[12px] md:flex md:ml-[20px] md:mt-[10px] md:text-xs md:hover:bg-primary md:transition-colors md:duration-200
+             w-[350px] h-[40px] rounded-xl mt-[5px] flex items-center justify-center gap-1 py-1.5 border border-secondary text-secondary shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] hover:bg-primary transition-colors duration-200"
           >
             <img
               src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
               alt="Google"
               className="lg:w-5 lg:h-5 w-3 h-3"
             />
-            <span className="lg:text-sm md:text-xs text-xs ">
+            <span className="lg:text-sm md:text-xs text-xs">
               Continue with Google
             </span>
           </button>
+
           <p
             className="text-gray lg:text-xs lg:mt-[0.7rem] lg:ml-[1.4rem]
                           md:text-xs md:mt-[29px] md:ml-[30px]

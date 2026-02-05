@@ -1,34 +1,46 @@
 import { assets } from "../assets/assets.js";
+import apiClient from "../api/apiClient.js";
 
-export const postService = {
-  // GET all posts
-  getAllPosts: async () => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    return [
-      {
-        id: 1,
-        user: "Ko Kyaw Soe",
-        description:
-          "Looking for a comfy chair to add to your space? I'm selling my gently used chair that’s perfect for relaxing or working from home. It’s in great condition, with a stylish design that fits any decor. If you're interested, feel free to reach out for more details or to schedule a time to check it out!",
-        price: "100000 MMK",
-        delivery: "Cash on delivery",
-        status: "Active",
-        condition: "Used",
-        images: [assets.product_3, assets.product_4],
-      },
-    ];
-  },
-
-
-  // CREATE new post 
-  createPost: async (FormData) => {
-    console.log(`API call: Sending data to /api/posts...`, FormData);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    return { success: true, data: {...FormData, id: Date.now()}};
+export const createPost = async (postData) => {
+  try {
+    const response = await apiClient.post("/posts", postData);
+    return response.data;
+  } catch (error) {
+    console.error(
+      "Create Post Error:",
+      error.response?.data?.message || error.message,
+    );
+    throw error;
   }
+};
 
-  // DELETE post will come soon
+export const getPosts = async (page = 1) => {
+  try {
+    const response = await apiClient.get(`/posts?page=${page}&limit=10`);
+    return response.data;
+  } catch (error) {
+    console.error(" Get Post Error:", error.message);
+  }
+};
 
-  // UPDATE post will come soon
-  
+export const updatePost = async (post_id, payload) => {
+  console.log("UPDATE PAYLOAD 👉", payload);
+
+  try {
+    const response = await apiClient.patch(`/posts/${post_id}`, payload);
+    return response.data;
+  } catch (error) {
+    console.error(" Update Post Error:", error.message);
+    throw error;
+  }
+};
+
+export const deletePost = async (post_id) => {
+  try {
+    const response = await apiClient.delete(`/posts/${post_id}`);
+    return response.data;
+  } catch (error) {
+    console.error(" Get Post Error:", error.message);
+    throw error;
+  }
 };

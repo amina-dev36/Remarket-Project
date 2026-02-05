@@ -21,7 +21,6 @@ export const AuthProvider = ({ children }) => {
 
       if (response.data.success) {
         setUser(response.data.user);
-      
       } else {
         logout();
       }
@@ -47,11 +46,23 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
     setUser(null);
 
-    window.location.href = "/auth/login"
+    window.location.href = "/auth/login";
+  };
+
+  const updateUser = (newUserData) => {
+    setUser((prevUser) => {
+      const updated = {
+        ...prevUser,
+        ...newUserData,
+      };
+      return updated;
+    });
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, login, logout, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

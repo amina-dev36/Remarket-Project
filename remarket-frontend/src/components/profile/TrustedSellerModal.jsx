@@ -1,15 +1,38 @@
 import React, { useState } from "react";
 import { Icon } from "@iconify/react";
 import Button from "../ui/Button";
+import { updateProfile } from "../../api/userService.js";
 
-const TrustedSellerModal = ({ isOpen, onClose, onConfirm }) => {
+const TrustedSellerModal = ({ isOpen, onClose, onConfirm, token }) => {
   const [step, setStep] = useState(1);
+  const [address, setAddress] = useState("");
+  const [house, setHouse] = useState("");
+  const [socialLink, setSocialLink] = useState("");
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setStep(2);
+    try {
+      const fullAddress = `${house}, ${address}`;
+
+      const userData = {
+        address: fullAddress,
+        social_link: socialLink,
+      };
+
+      const response = await updateProfile(userData, token);
+
+      console.log("Profile updated:", response);
+
+      onConfirm({
+        address: fullAddress,
+        social_link: socialLink,
+      });
+      setStep(2);
+    } catch (error) {
+      console.error("Update failed:", error);
+    }
   };
 
   return (
@@ -39,11 +62,15 @@ const TrustedSellerModal = ({ isOpen, onClose, onConfirm }) => {
                   type="text"
                   required
                   placeholder="Region/State"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
                   className="rounded-[12px] outline-none border border-secondary w-full text-gray p-2.5 text-sm"
                 />
                 <textarea
                   placeholder="House No./Street/Ward/Township"
                   required
+                  value={house}
+                  onChange={(e) => setHouse(e.target.value)}
                   className="rounded-[12px] outline-none border border-secondary w-full text-gray p-2.5 text-sm h-[80px] md:h-[93px] resize-none"
                 ></textarea>
               </div>
@@ -59,6 +86,8 @@ const TrustedSellerModal = ({ isOpen, onClose, onConfirm }) => {
                     required
                     type="text"
                     placeholder="https://..."
+                    value={socialLink}
+                    onChange={(e) => setSocialLink(e.target.value)}
                     className="rounded-[12px] outline-none border border-secondary w-full text-gray py-2.5 pl-10 pr-3 text-sm"
                   />
                 </div>

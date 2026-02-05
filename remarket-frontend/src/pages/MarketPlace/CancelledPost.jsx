@@ -2,52 +2,68 @@ import React, { useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import OrderListCard from "../../components/marketplace/OrderListCard.jsx";
 import DetailOrder from "../../components/marketplace/DetailOrder.jsx";
-import { getCancelledOrderDetail } from "../../api/cancelOrderService.js";
-import { getCancelledOrderList } from "../../api/cancelOrderService.js";
+import { getSellerOrders } from "../../api/orderService.js";
+import Loading from "../../components/ui/Loading.jsx";
 
 const CancelledPost = () => {
-  const [viewMode, setViewMode] = useState("list");
-  const [currentStatus, setCurrentStatus] = useState("pending");
-  const [canceldata, setcanceldata] = useState([]);
-  const [canceldataList, setcancelDataList] = useState([]);
-
-  const handleOrderClick = (status) => {
-    setCurrentStatus(status);
-    setViewMode("detail");
-  };
-
-  const closeDetail = () => setViewMode("list");
+  const [orders, setOrders] = useState([]);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getCancelledOrderDetail().then((res) => setcanceldata(res));
-    getCancelledOrderList().then((res) => setcancelDataList(res));
+    loadOrders();
   }, []);
 
-  // List
-  const ListView = () => (
-    <div className="w-full h-full max-h-[550px] font-text   pr-3  space-y-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-      {canceldataList &&
-        canceldataList.map((order, index) => (
-          <OrderListCard
-            key={index}
-            order={order}
-            mode="cancelled"
-            handleOrderClick={handleOrderClick}
-          />
-        ))}
+  const loadOrders = async () => {
+    setLoading(true);
+    try {
+      const res = await getSellerOrders({
+        status: "cancel",
+        page: 1,
+      });
+      setOrders(res.orders);
+    } catch (err) {
+      console.error("Failed to load cancelled orders:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Empty state component
+  const EmptyState = () => (
+    <div className="flex flex-col items-center justify-center h-full text-center text-gray-400 space-y-2">
+      <Icon icon="mdi:cancel" className="w-16 h-16" />
+      <p className="text-lg font-semibold">No Cancelled Orders Yet</p>
+      <p className="text-sm">
+        Once a buyer cancels an order, it will appear here.
+      </p>
     </div>
   );
 
   return (
     <div className="flex-1 min-w-0">
-      {viewMode === "list" ? (
-        <ListView />
+      {!selectedOrder ? (
+        loading ? (
+          <div className="flex justify-center items-center h-full">
+            <Loading />
+          </div>
+        ) : orders.length === 0 ? (
+          <EmptyState />
+        ) : (
+          <div className="w-full h-full max-h-[550px] font-text pr-3 space-y-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            {orders.map((order) => (
+              <OrderListCard
+                key={order.id}
+                order={order}
+                handleOrderClick={setSelectedOrder}
+              />
+            ))}
+          </div>
+        )
       ) : (
         <DetailOrder
-          canceldata={canceldata}
-          mode="cancel"
-          currentStatus={currentStatus}
-          closeDetail={closeDetail}
+          order={selectedOrder}
+          closeDetail={() => setSelectedOrder(null)}
         />
       )}
     </div>

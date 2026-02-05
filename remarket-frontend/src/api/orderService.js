@@ -1,22 +1,55 @@
-import { assets } from "../assets/assets.js";
+import apiClient from "./apiClient.js";
 
-export const getNewOrders = async () => {
-  return [
-    {
-      id: 1,
-      name: "Ma Shoon Lae Oo",
-      orderedAt: "2hr ago",
-      description:
-        "Looking for a comfy chair to add to your space? I'm selling my gently used chair that’s perfect for relaxing or working from home. It’s in great condition, with a stylish design that fits any decor. If you're interested, feel free to reach out for more details or to schedule a time to check it out!",
-      images: [assets.product_1, assets.product_2],
-    },
-    {
-      id: 2,
-      name: "Ma Shoon Lae Oo",
-      orderedAt: "2hr ago",
-      description:
-        "Looking for a comfy chair to add to your space? I'm selling my gently used chair that’s perfect for relaxing or working from home. It’s in great condition, with a stylish design that fits any decor. If you're interested, feel free to reach out for more details or to schedule a time to check it out!",
-      images: [assets.product_1, assets.product_2],
-    },
-  ];
+export const getSellerOrders = async ({
+  status = "pending",
+  page = 1,
+  limit = 10,
+}) => {
+  try {
+    const response = await apiClient.get(`/orders?status=${status}&page=${page}&limit=${limit}`);
+
+    const formattedOrders = response.data.data.map((order) => ({
+      id: order.order_id,
+      name: order.buyer_details?.buyer_name || "Unknown Buyer",
+      phone: order.buyer_details?.buyer_phone,
+      address: order.buyer_details?.buyer_address || "Address isn't provided",
+      price: order.price,
+      status: order.order_status,
+      item: order.post_details.item_name || "Deleted Item",
+      description: order.post_details.description || "",
+      images: order.post_details.post_images || [],
+      orderedAt: order.ordered_at,
+      isRead: order.is_read,
+    }));
+
+    return {
+      orders: formattedOrders,
+      pagination: response.data.pagination,
+    };
+  } catch (error) {
+    console.error("Order Fetch Error:", error);
+    return { orders: [], pagination: { hasNextPage: false, page: 1 } };
+  }
+};
+
+export const markOrderAsRead = async (orderId) => {
+  try {
+    const response = await apiClient.patch(`/orders/${orderId}`);
+    return response.data;
+  } catch (error) {
+    console.error("Error marking order as read:", error);
+    throw error;
+  }
+};
+
+export const updateOrderStatus = async (orderId, status) => {
+  try {
+    const response = await apiClient.patch(`/orders/${orderId}/status`, {
+      order_status: status,
+    });
+
+    return response.data;
+  } catch (error) {
+    console.error("Status Update Error:", error);
+  }
 };

@@ -1,14 +1,18 @@
-import mongoose, { connect } from "mongoose";
+import mongoose from "mongoose";
+import dotenv from "dotenv";
+
+dotenv.config(); // 🔥 THIS WAS MISSING
 
 const connectDB = async () => {
   try {
-    mongoose.connection.on("connected", () =>
-      console.log("Database connected")
-    );
-    await mongoose.connect(`${process.env.MONGODB_URL}/remarket`);
+    console.log("Mongo URL:", process.env.MONGODB_URL); // debug
+
+    await mongoose.connect(process.env.MONGODB_URL);
+
+    console.log("✅ Database connected to:", mongoose.connection.name);
   } catch (error) {
-    console.log(error.message);
+    console.error("❌ MongoDB connection error:", error);
   }
 };
 
-export default connectDB
+export default connectDB;

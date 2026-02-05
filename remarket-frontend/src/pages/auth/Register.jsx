@@ -6,9 +6,11 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { registerUser } from "../../api/userService.js";
+import { googleAuth, registerUser } from "../../api/userService.js";
 import { toast } from "react-toastify";
 import Loading from "../../components/ui/Loading.jsx";
+import { useGoogleLogin } from "@react-oauth/google";
+import { useAuth } from "../../context/AuthContext";
 
 const Register = () => {
   const [showPassword, setShowpassword] = useState(false);
@@ -24,6 +26,8 @@ const Register = () => {
 
   const navigate = useNavigate();
 
+  const { login } = useAuth();
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -35,7 +39,7 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if(formData.password !== formData.confirm_password) {
+    if (formData.password !== formData.confirm_password) {
       toast.error("Passwords do not match!");
       return;
     }
@@ -53,12 +57,34 @@ const Register = () => {
         });
       }
     } catch (error) {
-      const errorMessage = error.response?.data?.message || "Registration failed";
+      const errorMessage =
+        error.response?.data?.message || "Registration failed";
       toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }
   };
+
+  const googleLogin = useGoogleLogin({
+    scope: "openid profile email",
+    onSuccess: async (tokenResponse) => {
+      try {
+        const result = await googleAuth({
+          idToken: tokenResponse.id_token,
+          accountType: "Seller",
+        });
+
+        const token = result.data.accessToken;
+        login(result.data.user, token);
+
+        toast.success("Welcome!");
+        navigate("/market-place/post");
+      } catch (error) {
+        toast.error("Google signup failed");
+      }
+    },
+    onError: () => toast.error("Google login failed"),
+  });
 
   return (
     <div>
@@ -71,7 +97,7 @@ const Register = () => {
       <form
         onSubmit={handleSubmit}
         style={{ fontFamily: "Roboto-serif" }}
-        className="lg:flex  lg:w-[758px] lg:h-[577px] lg:justify-self-center lg:mt-[8px] lg:ml-[50px] lg:border-secondary lg:rounded-xl lg:border-[0.1rem] lg:p-[1rem] lg:ml-[5rem] 
+        className="lg:flex lg:w-[758px] lg:h-[577px] lg:justify-self-center lg:mt-[8px] lg:ml-[50px] lg:border-secondary lg:rounded-xl lg:border-[0.1rem] lg:p-[1rem] lg:ml-[5rem] 
                     md:flex md:w-[732px] md:h-[512px] md:justify-self-center md:mt-[8px] md:ml-[20px] md:border-secondary md:rounded-xl md:border-[0.1rem] md:p-[1rem] md:ml-[5rem] 
                     flex w-[390px] h-[500px] justify-self-center mt-[8px] ml-[20px] border-secondary rounded-xl border-[0.1rem] p-[1rem] ml-[5rem] "
       >
@@ -85,7 +111,6 @@ const Register = () => {
           >
             Create account
           </h1>
-
           {/* username */}
           <div
             className="lg:relative lg:mt-[10px] 
@@ -112,7 +137,6 @@ const Register = () => {
             />
             <br />
           </div>
-
           {/*Email */}
           <div
             className="lg:relative lg:mt-[5px]
@@ -139,7 +163,6 @@ const Register = () => {
             />
             <br />
           </div>
-
           {/*Phone Number */}
           <div
             className="lg:relative lg:mt-[5px]
@@ -166,7 +189,6 @@ const Register = () => {
             />
             <br />
           </div>
-
           {/* password */}
           <div
             className="lg:relative lg:mt-[5px]
@@ -217,7 +239,6 @@ const Register = () => {
               required
             />
           </div>
-
           {/* Confirm password */}
           <div
             className="lg:relative lg:mt-[5px]
@@ -269,7 +290,6 @@ const Register = () => {
               required
             />
           </div>
-
           {/* Create Button */}
           <div className="lg:mt-[8px] mt-[5px]">
             <button
@@ -282,7 +302,6 @@ const Register = () => {
               {isLoading ? <Loading /> : "Create"}
             </button>
           </div>
-
           {/* or */}
           <div
             className="lg:relative lg:flex lg:py-4 lg:items-center lg:text-[14px] lg:w-[345px] lg:h-[18px]  lg:text-secondary lg:mt-[8px]
@@ -297,6 +316,7 @@ const Register = () => {
           {/* google Button */}
           <div className="lg:mt-[8px] mt-[4px]">
             <button
+              onClick={() => googleLogin()}
               className="lg:w-[350px] lg:h-[40px] lg:rounded-xl lg:text-[14px] lg:flex lg:items-center lg:justify-center lg:gap-2 lg:py-2.5 lg:px-4 lg:border lg:border-secondary lg:rounded-full lg:text-secondary  lg:shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] lg:hover:bg-primary lg:transition-colors lg:duration-200
                          md:w-[329px] md:h-[40px] md:rounded-xl md:text-xs md:flex md:items-center md:justify-center md:gap-2 md:py-2.5 md:px-4 md:border md:border-[#8B4513] md:rounded-full md:text-secondary  md:shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] md:hover:bg-primary md:transition-colors md:duration-200
                          w-[329px] h-[40px] rounded-xl text-xs flex items-center justify-center gap-2 py-2.5 px-4 border border-[#8B4513] rounded-full text-secondary  shadow-[0px_1px_2px_rgba(0,0,0,0.3),0px_2px_6px_2px_rgba(0,0,0,0.15)] hover:bg-primary transition-colors duration-200"
