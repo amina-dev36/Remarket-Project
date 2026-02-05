@@ -13,8 +13,6 @@ export const createOrder = asyncHandler(async (req, res) => {
     throw new Error("Post not found");
   }
 
-  console.log("Post Found:", post);
-  console.log("Seller ID found on post:", post.user_id || post.user);
 
   const order = await Order.create({
     buyer_id: req.user.id,

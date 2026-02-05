@@ -24,8 +24,6 @@ export const getPosts = async (page = 1) => {
 };
 
 export const updatePost = async (post_id, payload) => {
-  console.log("UPDATE PAYLOAD 👉", payload);
-
   try {
     const response = await apiClient.patch(`/posts/${post_id}`, payload);
     return response.data;
